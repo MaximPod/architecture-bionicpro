@@ -40,3 +40,61 @@ services:
       REACT_APP_KEYCLOAK_URL: http://localhost:8080
       REACT_APP_KEYCLOAK_REALM: reports-realm
       REACT_APP_KEYCLOAK_CLIENT_ID: reports-frontend
+  crm_db: 
+    image: postgres:14
+    environment:
+      POSTGRES_DB: crm_db
+      POSTGRES_USER: crm_user
+      POSTGRES_PASSWORD: crm_password
+    volumes:
+        - ./crm-db:/docker-entrypoint-initdb.d
+        - ./postgres-crm-data:/var/lib/postgresql/data
+    ports:
+      - "5444:5432"
+  tlm_db: 
+    image: postgres:14
+    environment:
+      POSTGRES_DB: tlm_db
+      POSTGRES_USER: tlm_user
+      POSTGRES_PASSWORD: tlm_password
+    volumes:
+        - ./tlm-db:/docker-entrypoint-initdb.d
+        - ./postgres-tlm-data:/var/lib/postgresql/data
+    ports:
+      - "5445:5432"
+  olap_db:
+    image: clickhouse/clickhouse-server:latest
+    ports:
+      - "8123:8123"
+      - "9431:9000"
+    volumes:
+      - ./clickhouse-data:/var/lib/clickhouse
+      - ./olap-db:/docker-entrypoint-initdb.d
+      - ./olap-db:/var/lib/clickhouse/user_files
+      - ./olap-db/users.xml:/etc/clickhouse-server/users.d/users.xml
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  airflow:
+    build: ./airflow/
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres_airflow:5447/airflow
+      AIRFLOW__CORE__DAGS_OLDER_THAN: 30d
+    volumes:
+      - ./dags:/opt/airflow/dags
+    ports:
+      - "8084:8080"
+    depends_on:
+      - postgres_airflow
+
+  postgres_airflow:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    ports:
+      - "5447:5432"

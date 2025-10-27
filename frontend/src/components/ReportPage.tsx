@@ -21,6 +21,18 @@ const ReportPage: React.FC = () => {
           'Authorization': `Bearer ${keycloak.token}`
         }
       });
+      const jsonData = await response.json();
+
+      // Создаем Blob и ссылку для скачивания
+      const blob = new Blob([JSON.stringify(jsonData)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'report.json'; // Имя файла
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url); // Очистка памяти
 
       
     } catch (err) {
